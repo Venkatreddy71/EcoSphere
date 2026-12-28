@@ -15,8 +15,8 @@ EcoSphere is a modern, enterprise-grade Environmental, Social, and Governance (E
 - **Carbon Transactions:** Log and track CO2e emissions across different scopes, departments, and products.
 - **Compliance & Audits:** Schedule environmental audits and track compliance issues to resolution.
 - **CSR & Employee Engagement:** Create Corporate Social Responsibility (CSR) activities and challenges. Reward employees with points, XP, and badges.
-- **Document Intelligence:** Upload ESG reports and extract key metrics automatically using OCR.
-- **Real-time Collaboration:** Powered by Socket.io, providing live notifications and live dashboard updates across the enterprise.
+- **Document Intelligence:** Upload ESG reports (PDF/images) and extract raw OCR text using Tesseract.js and `pdf-parse`.
+- **Real-time Infrastructure:** Socket.io client/server room handshake (`joinRoom`) ready for live enterprise synchronization.
 
 ---
 
@@ -40,8 +40,7 @@ The backend is a RESTful API built on **Node.js** and **Express.js**.
 1. **User Action:** A user logs a new carbon transaction on the frontend.
 2. **API Request:** An authenticated HTTP POST request is sent to the backend.
 3. **Database Write:** The backend Express controller handles the request, validates the data, and writes the transaction to PostgreSQL via Prisma.
-4. **Real-Time Sync:** The backend emits a `socket.io` event (`transaction_added`) to all connected enterprise clients.
-5. **AI Context:** When the user subsequently asks the AI Advisor for an emissions forecast, the backend dynamically queries the latest transactions from PostgreSQL, feeds the historical timeline into Groq's LLM, and returns a predictive forecast.
+4. **AI Context:** When the user subsequently asks the AI Advisor for an emissions forecast, the backend dynamically queries the latest transactions from PostgreSQL, feeds historical totals into Groq's LLM, and returns a predictive trend narrative.
 
 ---
 

@@ -1,18 +1,18 @@
 # EcoSphere Backend API
 
 Enterprise ESG & Sustainability Management Platform Backend.
-Built for speed, scalability, and seamless integration with the EcoSphere React Frontend.
 
-## 🚀 Tech Stack
+## Tech Stack
 - **Runtime:** Node.js v18+
 - **Framework:** Express.js
-- **Database:** MongoDB Atlas / Local
-- **ORM:** Mongoose
-- **Authentication:** JWT & bcrypt
-- **AI Integration:** Google Gemini API
-- **File Gen:** PDFKit, json2csv
+- **Database:** PostgreSQL 15
+- **ORM:** Prisma (`prisma/schema.prisma`)
+- **Authentication:** JWT & bcryptjs
+- **AI Integration:** Groq SDK (`llama-3.3-70b-versatile`)
+- **OCR & Reports:** Tesseract.js, pdf-parse, PDFKit, json2csv
+- **Real-Time & Docs:** Socket.io, Swagger UI (`/api-docs`)
 
-## 🛠️ Quick Start
+## Quick Start
 
 ### 1. Install Dependencies
 ```bash
@@ -20,14 +20,15 @@ npm install
 ```
 
 ### 2. Environment Variables
-Copy `.env.example` to `.env` and fill in your keys (especially `GEMINI_API_KEY`).
+Copy `.env.example` to `.env` and fill in `DATABASE_URL`, `JWT_SECRET`, and `GROQ_API_KEY`:
 ```bash
 cp .env.example .env
 ```
 
-### 3. Seed Database
-Automatically populate the DB with mock data matching the frontend state.
+### 3. Database Setup & Seed
 ```bash
+npx prisma generate
+npx prisma db push
 npm run seed
 ```
 
@@ -35,25 +36,22 @@ npm run seed
 ```bash
 npm run dev
 ```
-Server runs on `http://localhost:5000`
+Server runs on `http://localhost:5000` (API docs at `http://localhost:5000/api-docs`).
 
-## 🐳 Docker Deployment
-You can run the entire stack (API + MongoDB) using Docker:
+## Docker Deployment
+Configure `.env` (with `POSTGRES_PASSWORD` and `JWT_SECRET`) and launch PostgreSQL + API:
 ```bash
 docker-compose up -d --build
 ```
 
-## 📚 API Structure
-- `/api/auth` - User Authentication
-- `/api/settings` - Departments & Categories
-- `/api/environmental` - Emission Factors, Carbon Tx, Goals
-- `/api/social` - Gamification, CSR, Challenges
-- `/api/governance` - Policies, Audits, Compliance
-- `/api/notifications` - Real-time system alerts
-- `/api/reports` - PDF & CSV Exports
-- `/api/ai` - Gemini 1.5 ESG Advisor Chat
-
-## 🧪 Testing with Postman
-All routes expect `application/json`.
-Protected routes require the header: `Authorization: Bearer <token>`
-Get your token by POSTing to `/api/auth/login` with `email: admin@ecosphere.com` and `password: password123`.
+## API Structure
+- `/api/auth` — User Authentication
+- `/api/settings` — Departments & Categories
+- `/api/environmental` — Emission Factors, Carbon Transactions, Goals
+- `/api/social` — Gamification, CSR, Challenges
+- `/api/governance` — Policies, Audits, Compliance
+- `/api/documents` — Document Upload & OCR Text Extraction
+- `/api/notifications` — System Alerts
+- `/api/reports` — PDF & CSV Exports
+- `/api/ai` — Groq Llama-3.3 ESG Advisor
+- `/api/dashboard` — KPI & Summary Analytics
