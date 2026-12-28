@@ -3,14 +3,18 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'your_super_secret_jwt_key_here', {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET environment variable is required');
+  }
+  return jwt.sign({ id }, secret, {
     expiresIn: '1d',
   });
 };
 
 export const register = async (req, res, next) => {
   try {
-    const { name, email, password, role, departmentId } = req.body;
+    const { name, email, password, departmentId } = req.body;
     
     const userExists = await prisma.user.findUnique({ where: { email } });
     if (userExists) {
@@ -25,7 +29,7 @@ export const register = async (req, res, next) => {
         name,
         email,
         password: hashedPassword,
-        role: role || 'Employee',
+        role: 'Employee',
         departmentId,
         avatar: name.substring(0, 2).toUpperCase()
       }
