@@ -21,6 +21,10 @@ import {
 } from "./data/mockData";
 import "./App.css";
 
+// Backend REST API and Socket.IO configuration (override via Vite env vars)
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
+const SOCKET_URL = (import.meta.env.VITE_SOCKET_URL || API_BASE_URL).replace(/\/+$/, "");
+
 // Simulated system date
 const SYSTEM_DATE = "2026-07-12";
 
@@ -186,13 +190,14 @@ function App() {
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
-      fetch("http://localhost:5000/api/auth/me", {
+      fetch(`${API_BASE_URL}/api/auth/me`, {
         headers: { "Authorization": `Bearer ${token}` }
       })
         .then(res => res.json())
         .then(data => {
           if (data.status === "success") {
             setIsAuthenticated(true);
+            setLiveApiConnected(true);
             if (data.data.role === "Admin") setCurrentUserId("emp4");
             else if (data.data.role === "Manager") setCurrentUserId("emp2");
             else setCurrentUserId("emp1");
@@ -202,6 +207,7 @@ function App() {
         })
         .catch(err => {
           console.error("Auth check failed:", err);
+          setLiveApiConnected(false);
         });
     }
   }, []);
@@ -211,7 +217,7 @@ function App() {
     setLoginError("");
     setLoginLoading(true);
     try {
-      const response = await fetch("http://localhost:5000/api/auth/login", {
+      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: loginEmail, password: loginPassword }),
@@ -220,6 +226,7 @@ function App() {
       if (resData.status === "success") {
         localStorage.setItem("token", resData.data.token);
         setIsAuthenticated(true);
+        setLiveApiConnected(true);
         
         // Map user role to local mock employee
         if (resData.data.role === "Admin") setCurrentUserId("emp4");
@@ -228,7 +235,8 @@ function App() {
       } else {
         setLoginError(resData.message || "Invalid email or password.");
       }
-    } catch (err) {
+    } catch {
+      setLiveApiConnected(false);
       setLoginError("Unable to connect to the backend server.");
     } finally {
       setLoginLoading(false);
@@ -238,11 +246,15 @@ function App() {
   const handleLogout = () => {
     localStorage.removeItem("token");
     setIsAuthenticated(false);
+    setLiveApiConnected(false);
+    setSocketConnected(false);
     setLoginEmail("");
     setLoginPassword("");
   };
 
   // Integration States
+  const [liveApiConnected, setLiveApiConnected] = useState(false);
+  const [socketConnected, setSocketConnected] = useState(false);
   const [isAiDrawerOpen, setIsAiDrawerOpen] = useState(false);
   const [aiMessages, setAiMessages] = useState([
     { role: "ai", content: "Hello! I am your EcoSphere AI ESG Advisor. How can I help you improve your sustainability metrics today?" }
@@ -261,7 +273,7 @@ function App() {
 
     // 1. Fetch live metrics from Dashboard Analytics APIs
     const fetchDashboardData = () => {
-      fetch("http://localhost:5000/api/dashboard/summary", {
+      fetch(`${API_BASE_URL}/api/dashboard/summary`, {
         headers: { "Authorization": `Bearer ${token}` }
       })
         .then(res => res.json())
@@ -272,11 +284,17 @@ function App() {
             setSocScore(social);
             setGovScore(governance);
             setTotalESGScore(overall);
+            setLiveApiConnected(true);
+          } else {
+            setLiveApiConnected(false);
           }
         })
-        .catch(err => console.error("Error fetching dashboard summary:", err));
+        .catch(err => {
+          console.error("Error fetching dashboard summary:", err);
+          setLiveApiConnected(false);
+        });
 
-      fetch("http://localhost:5000/api/dashboard/kpis", {
+      fetch(`${API_BASE_URL}/api/dashboard/kpis`, {
         headers: { "Authorization": `Bearer ${token}` }
       })
         .then(res => res.json())
@@ -291,11 +309,20 @@ function App() {
     fetchDashboardData();
 
     // 2. Initialize Socket.io connection for real-time score / compliance updates
-    const socket = io("http://localhost:5000");
+    const socket = io(SOCKET_URL);
 
     socket.on("connect", () => {
       console.log("[SOCKET] Connected to backend");
+      setSocketConnected(true);
       socket.emit("joinRoom", "enterprise-esg");
+    });
+
+    socket.on("disconnect", () => {
+      setSocketConnected(false);
+    });
+
+    socket.on("connect_error", () => {
+      setSocketConnected(false);
     });
 
     socket.on("esgScoreUpdated", (newScores) => {
@@ -329,7 +356,7 @@ function App() {
 
     try {
       const token = localStorage.getItem("token");
-      const response = await fetch("http://localhost:5000/api/ai/chat", {
+      const response = await fetch(`${API_BASE_URL}/api/ai/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -344,7 +371,7 @@ function App() {
           setAiMessages(prev => [...prev, { role: "ai", content: lastMsg.content }]);
         }
       }
-    } catch (err) {
+    } catch {
       setAiMessages(prev => [...prev, { role: "ai", content: "I'm sorry, I encountered an error communicating with the advisor server." }]);
     } finally {
       setAiLoading(false);
@@ -355,7 +382,7 @@ function App() {
     setAiLoading(true);
     const token = localStorage.getItem("token");
     try {
-      const response = await fetch(`http://localhost:5000/api/ai/${actionType}`, {
+      const response = await fetch(`${API_BASE_URL}/api/ai/${actionType}`, {
         method: "POST",
         headers: { "Authorization": `Bearer ${token}` }
       });
@@ -386,30 +413,30 @@ function App() {
 
     try {
       const token = localStorage.getItem("token");
-      const response = await fetch("http://localhost:5000/api/documents/upload", {
+      const response = await fetch(`${API_BASE_URL}/api/documents/upload`, {
         method: "POST",
         headers: { "Authorization": `Bearer ${token}` },
         body: formData
       });
       const resData = await response.json();
       if (resData.status === "success") {
-        setUploadMessage("Success! File text extracted and saved.");
+        setUploadMessage("Document OCR saved on backend. Added labeled sample preview entry to local ledger.");
         
-        // Dynamically add a mock carbon transaction to trigger re-renders
-        const mockNewTrans = {
+        // Append clearly labeled client-side sample entry for immediate table preview
+        const sampleOcrEntry = {
           id: `trans-ocr-${Date.now()}`,
           timestamp: new Date().toISOString(),
-          source: `OCR Extractions - ${file.name}`,
+          source: `[Sample Preview] OCR - ${file.name}`,
           departmentId: "ENG",
           scope: "Scope 1",
           co2e: Math.floor(Math.random() * 500) + 100
         };
-        setCarbonTransactions(prev => [mockNewTrans, ...prev]);
+        setCarbonTransactions(prev => [sampleOcrEntry, ...prev]);
         triggerSystemNotification("Document OCR Extracted", `Completed OCR scan on ${file.name}`);
       } else {
         setUploadMessage("Failed to process document.");
       }
-    } catch (err) {
+    } catch {
       setUploadMessage("Error uploading to OCR engine.");
     } finally {
       setUploadLoading(false);
@@ -1590,14 +1617,16 @@ function App() {
               {loginLoading ? "Authenticating..." : "Sign In"}
             </button>
           </form>
+          {(import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_HINT === "true") && (
           <div className="login-helper">
-            <p>Demo Accounts (Password: <code>password123</code>):</p>
+            <p>Seeded Local Role Accounts (credentials configured via backend seed script):</p>
             <ul>
               <li><strong>Admin:</strong> <code>admin@ecosphere.com</code></li>
               <li><strong>Manager:</strong> <code>manager@ecosphere.com</code></li>
               <li><strong>Employee:</strong> <code>employee@ecosphere.com</code></li>
             </ul>
           </div>
+          )}
         </div>
       </div>
     );
@@ -1902,6 +1931,34 @@ function App() {
           </div>
 
           <div className="header-controls">
+            <div
+              className="user-stats-pill"
+              title="Live Backend handles Auth, Scores, AI & OCR; sub-tab tables run on local sample data"
+              style={{ gap: "8px", fontSize: "11px" }}
+            >
+              <span
+                style={{
+                  color: liveApiConnected ? "#10b981" : "#f59e0b",
+                  fontWeight: 700,
+                }}
+              >
+                {liveApiConnected ? "API: Live Backend" : "API: Offline"}
+              </span>
+              <span style={{ opacity: 0.4 }}>|</span>
+              <span
+                style={{
+                  color: socketConnected ? "#38bdf8" : "#94a3b8",
+                  fontWeight: 600,
+                }}
+              >
+                {socketConnected ? "Socket: Live" : "Socket: Idle"}
+              </span>
+              <span style={{ opacity: 0.4 }}>|</span>
+              <span style={{ color: "#cbd5e1", fontWeight: 600 }}>
+                Tables: Sample Workspace
+              </span>
+            </div>
+
             <div className="user-stats-pill">
               <span className="xp-indicator">{activeUser.xp} XP</span>
               <span className="points-indicator">{activeUser.points} pts</span>
@@ -1999,6 +2056,31 @@ function App() {
 
         {/* 3. Panel Content Switch */}
         <div className="content-area">
+          <div
+            style={{
+              marginBottom: "14px",
+              padding: "10px 14px",
+              borderRadius: "10px",
+              border: "1px solid rgba(56, 189, 248, 0.25)",
+              background: "rgba(15, 23, 42, 0.65)",
+              fontSize: "12px",
+              color: "#cbd5e1",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
+            }}
+          >
+            <span>
+              <strong style={{ color: "#38bdf8" }}>Data Source Scope:</strong>{" "}
+              Authentication, ESG Dashboard Scores/KPIs, AI Advisor, Socket updates, and OCR uploads call the live backend ({API_BASE_URL}). Interactive Environmental, Social, Governance, and Gamification tables initialize from browser sample data (<code>mockData.js</code>).
+            </span>
+            <span style={{ fontWeight: 700, color: liveApiConnected ? "#10b981" : "#f59e0b" }}>
+              {liveApiConnected ? "Backend API Active" : "Backend API Unreachable"}
+            </span>
+          </div>
+
           {/* Badge Unlock Modal Popup Overlay */}
           {unlockedBadge && (
             <div className="badge-unlock-alert animate-fade-in">
