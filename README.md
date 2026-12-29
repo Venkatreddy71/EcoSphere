@@ -9,14 +9,13 @@ EcoSphere is a modern, enterprise-grade Environmental, Social, and Governance (E
 - **Real-Time ESG Dashboard:** Track total emissions, compliance issues, and active sustainability goals in real-time.
 - **AI Advisor (Powered by Groq & Llama 3):** 
   - Chat with an expert AI about ESG strategies.
-  - Automatically generate actionable ESG recommendations.
-  - Perform risk analysis based on your company's current metrics.
-  - Forecast future carbon emissions based on historical transaction data.
+  - Automatically generate actionable ESG recommendations and risk summaries from stored database totals.
+  - Produce LLM-generated emissions projections (narrative estimates derived from historical database aggregates, not a trained forecasting model).
 - **Carbon Transactions:** Log and track CO2e emissions across different scopes, departments, and products.
 - **Compliance & Audits:** Schedule environmental audits and track compliance issues to resolution.
 - **CSR & Employee Engagement:** Create Corporate Social Responsibility (CSR) activities and challenges. Reward employees with points, XP, and badges.
-- **Document Intelligence:** Upload ESG reports and extract key metrics automatically using OCR.
-- **Real-time Collaboration:** Powered by Socket.io, providing live notifications and live dashboard updates across the enterprise.
+- **Document Intelligence:** Upload ESG reports (PDF/images) and extract raw OCR text using Tesseract.js and `pdf-parse`.
+- **Real-time Infrastructure:** Socket.io client/server room handshake (`joinRoom`) ready for live enterprise synchronization.
 
 ---
 
@@ -40,8 +39,7 @@ The backend is a RESTful API built on **Node.js** and **Express.js**.
 1. **User Action:** A user logs a new carbon transaction on the frontend.
 2. **API Request:** An authenticated HTTP POST request is sent to the backend.
 3. **Database Write:** The backend Express controller handles the request, validates the data, and writes the transaction to PostgreSQL via Prisma.
-4. **Real-Time Sync:** The backend emits a `socket.io` event (`transaction_added`) to all connected enterprise clients.
-5. **AI Context:** When the user subsequently asks the AI Advisor for an emissions forecast, the backend dynamically queries the latest transactions from PostgreSQL, feeds the historical timeline into Groq's LLM, and returns a predictive forecast.
+4. **AI Context:** When the user subsequently asks the AI Advisor for an emissions forecast, the backend dynamically queries the latest transactions from PostgreSQL, feeds historical totals into Groq's LLM, and returns a predictive trend narrative.
 
 ---
 
@@ -69,17 +67,22 @@ The backend is a RESTful API built on **Node.js** and **Express.js**.
 EcoSphere/
 │
 ├── ecosphere-client/       # React + Vite Frontend Application
-│   ├── src/                # React components, styles, and assets
+│   ├── src/                # React components, styles, and mockData.js sample tables
+│   ├── .env.example        # VITE_API_URL, VITE_SOCKET_URL, VITE_ENABLE_DEMO_HINT
+│   ├── README.md
 │   ├── package.json
 │   └── vite.config.js
 │
 ├── ecosphere-backend/      # Node.js + Express Backend API
-│   ├── prisma/             # Prisma schema and migrations
+│   ├── prisma/             # Prisma schema (PostgreSQL)
 │   ├── src/
 │   │   ├── controllers/    # API Request handlers
 │   │   ├── routes/         # Express routes (AI, Auth, ESG, etc.)
 │   │   ├── services/       # Core business logic (AI Service, etc.)
-│   │   └── middleware/     # Auth and Error handling
+│   │   └── middleware/     # Auth, RBAC, and Error handling
+│   ├── tests/              # Auth, RBAC, and route security tests (node --test)
+│   ├── .env.example
+│   ├── docker-compose.yml
 │   ├── app.js              # Express app setup
 │   ├── server.js           # Server entry point & Socket.io initialization
 │   └── package.json
@@ -109,22 +112,32 @@ cd ecosphere-backend
 npm install
 ```
 
-Create a `.env` file in the `ecosphere-backend` directory and configure the following:
+Copy `ecosphere-backend/.env.example` to `ecosphere-backend/.env` and configure the following:
 
 ```env
 PORT=5000
 DATABASE_URL="postgresql://user:password@localhost:5432/ecosphere?schema=public"
-JWT_SECRET="your_jwt_secret"
+JWT_SECRET="replace_with_a_strong_random_jwt_secret"
 GROQ_API_KEY="your_groq_api_key_here"
 FRONTEND_URL="http://localhost:5173"
+NODE_ENV=development
 ```
 
-Run database migrations and start the server:
+Push the schema, optionally seed sample database records, run security tests, and start the server:
 
 ```bash
 npx prisma generate
 npx prisma db push
+npm run seed
+npm test
 npm run dev
+```
+
+Or launch PostgreSQL 15 + API together via Docker Compose (after configuring `POSTGRES_PASSWORD` and `JWT_SECRET` in `ecosphere-backend/.env`):
+
+```bash
+cd ecosphere-backend
+docker compose up -d --build
 ```
 
 ### 3. Frontend Setup
@@ -134,10 +147,13 @@ In a new terminal window:
 ```bash
 cd ecosphere-client
 npm install
+cp .env.example .env
 npm run dev
 ```
 
-The frontend will start on `http://localhost:5173`.
+Configure `VITE_API_URL` and `VITE_SOCKET_URL` in `ecosphere-client/.env` (defaults to `http://localhost:5000`). The frontend starts on `http://localhost:5173`.
+
+> **Live Backend vs. Sample Workspace Scope:** Authentication (`/api/auth/*`), Dashboard ESG scores & KPIs (`/api/dashboard/*`), AI Advisor (`/api/ai/*`), Document OCR persistence (`/api/documents/upload`), and Socket.IO status communicate with the live Express + PostgreSQL backend. Interactive tables under Environmental, Social/CSR, Governance, and Gamification initialize from browser-local sample data (`ecosphere-client/src/data/mockData.js`) and are clearly labeled in the dashboard UI.
 
 ---
 

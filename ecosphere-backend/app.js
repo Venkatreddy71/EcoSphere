@@ -25,8 +25,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 
-// Static folder for uploads
-app.use('/uploads', express.static('uploads'));
+// Uploaded documents are stored locally for OCR processing and are not exposed publicly without auth
 
 // Health check route
 app.get('/health', (req, res) => {

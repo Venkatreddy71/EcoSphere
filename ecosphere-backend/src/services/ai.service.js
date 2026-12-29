@@ -6,8 +6,11 @@ class AIService {
   }
 
   getGroq() {
+    if (!process.env.GROQ_API_KEY) {
+      throw new Error('GROQ_API_KEY environment variable is not configured');
+    }
     return new Groq({
-      apiKey: process.env.GROQ_API_KEY || 'dummy_key'
+      apiKey: process.env.GROQ_API_KEY
     });
   }
 

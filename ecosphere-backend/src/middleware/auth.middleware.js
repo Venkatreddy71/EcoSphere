@@ -6,7 +6,11 @@ export const protect = async (req, res, next) => {
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
     try {
       token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your_super_secret_jwt_key_here');
+      const jwtSecret = process.env.JWT_SECRET;
+      if (!jwtSecret) {
+        return res.status(500).json({ status: 'error', message: 'Server authentication is not configured' });
+      }
+      const decoded = jwt.verify(token, jwtSecret);
       
       const user = await prisma.user.findUnique({ 
         where: { id: decoded.id },
